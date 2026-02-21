@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>フェノロジー・データベース</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@300;400;500;700&family=Noto+Sans+JP:wght@300;400;500&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1410;
+    --ink-light: #4a3f35;
+    --parchment: #f5f0e8;
+    --parchment-dark: #ede5d4;
+    --moss: #4a6741;
+    --moss-light: #6b8f62;
+    --earth: #8b6340;
+    --water: #3d6b8a;
+    --autumn: #c45e2a;
+    --spring: #7aab6e;
+    --summer: #2a7a8a;
+    --winter: #5a6e8a;
+    --gold: #b89040;
+    --border: rgba(74, 63, 53, 0.2);
+    --shadow: rgba(26, 20, 16, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background-color: var(--parchment);
+    color: var(--ink);
+    min-height: 100vh;
+    background-image: 
+      url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%234a3f35' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+
+  /* ===== HEADER ===== */
+  .app-header {
+    background: var(--ink);
+    color: var(--parchment);
+    padding: 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 20px var(--shadow);
+  }
+
+  .header-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .app-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1.3rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .title-icon {
+    width: 28px;
+    height: 28px;
+    background: var(--moss);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .header-search {
+    flex: 1;
+    min-width: 200px;
+    position: relative;
+  }
+
+  .header-search input {
+    width: 100%;
+    padding: 8px 36px 8px 12px;
+    border: 1px solid rgba(245,240,232,0.2);
+    border-radius: 20px;
+    background: rgba(245,240,232,0.1);
+    color: var(--parchment);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+    transition: background 0.2s;
+  }
+
+  .header-search input::placeholder { color: rgba(245,240,232,0.5); }
+  .header-search input:focus { background: rgba(245,240,232,0.15); }
+
+  .search-icon {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0.5;
+    font-size: 14px;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-primary {
+    background: var(--moss);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary:hover { background: var(--moss-light); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+
+  /* ===== MAIN LAYOUT ===== */
+  .app-body {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* ===== FILTER BAR ===== */
+  .filter-bar {
+    background: white;
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 12px var(--shadow);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .filter-label {
+    font-size: 0.78rem;
+    color: var(--ink-light);
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1;
+  }
+
+  .chip {
+    padding: 4px 12px;
+    border-radius: 14px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--ink-light);
+    font-family: 'Noto Sans JP', sans-serif;
+    transition: all 0.2s;
+  }
+
+  .chip:hover { border-color: var(--moss); color: var(--moss); }
+  .chip.active { background: var(--moss); color: white; border-color: var(--moss); }
+  .chip.spring { --c: var(--spring); }
+  .chip.summer { --c: var(--summer); }
+  .chip.autumn { --c: var(--autumn); }
+  .chip.winter { --c: var(--winter); }
+
+  .chip.active.spring { background: var(--spring); border-color: var(--spring); }
+  .chip.active.summer { background: var(--summer); border-color: var(--summer); }
+  .chip.active.autumn { background: var(--autumn); border-color: var(--autumn); }
+  .chip.active.winter { background: var(--winter); border-color: var(--winter); }
+
+  .filter-divider { width: 1px; height: 24px; background: var(--border); }
+
+  .filter-select {
+    padding: 5px 10px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.8rem;
+    color: var(--ink);
+    background: white;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .result-count {
+    font-size: 0.78rem;
+    color: var(--ink-light);
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  /* ===== CARDS GRID ===== */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+
+  .record-card {
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 12px var(--shadow);
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    animation: cardIn 0.3s ease both;
+  }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .record-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px var(--shadow);
+  }
+
+  .card-photo {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    background: var(--parchment-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+    position: relative;
+  }
+
+  .card-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .card-photo-placeholder {
+    width: 100%;
+    height: 160px;
+    background: var(--parchment-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+  }
+
+  .card-season-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 3px 10px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: white;
+    letter-spacing: 0.05em;
+  }
+
+  .season-春 { background: var(--spring); }
+  .season-夏 { background: var(--summer); }
+  .season-秋 { background: var(--autumn); }
+  .season-冬 { background: var(--winter); }
+  .season-通年 { background: var(--earth); }
+
+  .card-body {
+    padding: 14px 16px 16px;
+  }
+
+  .card-category {
+    font-size: 0.72rem;
+    color: var(--ink-light);
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+  }
+
+  .card-name {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1.05rem;
+    font-weight: 500;
+    margin-bottom: 6px;
+    line-height: 1.4;
+  }
+
+  .card-description {
+    font-size: 0.82rem;
+    color: var(--ink-light);
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+
+  .card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px solid var(--parchment-dark);
+  }
+
+  .card-location {
+    font-size: 0.75rem;
+    color: var(--ink-light);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .card-date {
+    font-size: 0.72rem;
+    color: var(--ink-light);
+  }
+
+  /* ===== EMPTY STATE ===== */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--ink-light);
+    grid-column: 1 / -1;
+  }
+
+  .empty-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.4; }
+  .empty-text { font-size: 1rem; }
+
+  /* ===== MODAL OVERLAY ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26,20,16,0.6);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    backdrop-filter: blur(2px);
+  }
+
+  .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    background: white;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(26,20,16,0.3);
+    animation: slideUp 0.25s ease;
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .modal-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--parchment-dark);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    background: white;
+    z-index: 1;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .modal-title {
+    font-family: 'Noto Serif JP', serif;
+    font-size: 1.1rem;
+    font-weight: 500;
+  }
+
+  .modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: var(--parchment-dark);
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+    color: var(--ink);
+  }
+
+  .modal-close:hover { background: #ddd; }
+
+  .modal-body {
+    padding: 20px 24px;
+  }
+
+  /* ===== FORM STYLES ===== */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .form-group.full { grid-column: 1 / -1; }
+
+  .form-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--ink-light);
+    letter-spacing: 0.05em;
+  }
+
+  .form-label .required {
+    color: var(--autumn);
+    margin-left: 2px;
+  }
+
+  .form-input, .form-select, .form-textarea {
+    padding: 9px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.88rem;
+    color: var(--ink);
+    background: var(--parchment);
+    outline: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--moss);
+    background: white;
+  }
+
+  .form-textarea {
+    resize: vertical;
+    min-height: 80px;
+    line-height: 1.6;
+  }
+
+  .category-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  .season-selector {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .season-opt {
+    flex: 1;
+    min-width: 60px;
+    padding: 8px 4px;
+    text-align: center;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-family: 'Noto Sans JP', sans-serif;
+    background: transparent;
+    color: var(--ink-light);
+    transition: all 0.2s;
+  }
+
+  .season-opt:hover { border-color: var(--moss); }
+  .season-opt.selected { color: white; }
+  .season-opt[data-s="春"].selected { background: var(--spring); border-color: var(--spring); }
+  .season-opt[data-s="夏"].selected { background: var(--summer); border-color: var(--summer); }
+  .season-opt[data-s="秋"].selected { background: var(--autumn); border-color: var(--autumn); }
+  .season-opt[data-s="冬"].selected { background: var(--winter); border-color: var(--winter); }
+  .season-opt[data-s="通年"].selected { background: var(--earth); border-color: var(--earth); }
+
+  /* Photo upload */
+  .photo-upload-area {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: var(--parchment);
+  }
+
+  .photo-upload-area:hover { border-color: var(--moss); background: white; }
+  .photo-upload-area.has-photo { padding: 0; overflow: hidden; border-style: solid; border-color: var(--moss); }
+  .photo-upload-area img { width: 100%; height: 180px; object-fit: cover; display: block; }
+  .photo-upload-hint { font-size: 0.8rem; color: var(--ink-light); margin-top: 4px; }
+
+  #photo-input { display: none; }
+
+  .photo-size-info {
+    margin-top: 6px;
+    font-size: 0.75rem;
+    color: var(--ink-light);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .photo-size-info .size-before { color: var(--earth); text-decoration: line-through; }
+  .photo-size-info .size-after { color: var(--moss); font-weight: 500; }
+  .photo-size-info .size-arrow { color: var(--ink-light); }
+
+  .compress-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    background: #e8f4e8;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    color: var(--moss);
+    font-weight: 500;
+  }
+
+  .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid var(--parchment-dark);
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    background: var(--parchment);
+    border-radius: 0 0 16px 16px;
+  }
+
+  .btn-secondary {
+    padding: 9px 18px;
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    background: transparent;
+    color: var(--ink-light);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-secondary:hover { border-color: var(--ink-light); color: var(--ink); }
+
+  .btn-danger {
+    padding: 9px 18px;
+    border: none;
+    border-radius: 20px;
+    background: #fee;
+    color: #c33;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-danger:hover { background: #fcc; }
+
+  /* ===== DETAIL MODAL ===== */
+  .detail-photo {
+    width: 100%;
+    max-height: 260px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 16px;
+  }
+
+  .detail-section {
+    margin-bottom: 14px;
+  }
+
+  .detail-key {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--ink-light);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+
+  .detail-val {
+    font-size: 0.9rem;
+    line-height: 1.7;
+    color: var(--ink);
+  }
+
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .detail-actions {
+    display: flex;
+    gap: 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--parchment-dark);
+  }
+
+  /* ===== NOTIFICATIONS ===== */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--ink);
+    color: var(--parchment);
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    z-index: 999;
+    transition: transform 0.3s ease;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 600px) {
+    .header-inner { gap: 10px; }
+    .app-title span { display: none; }
+    .form-grid { grid-template-columns: 1fr; }
+    .category-row { grid-template-columns: 1fr; }
+    .detail-grid { grid-template-columns: 1fr; }
+    .cards-grid { grid-template-columns: 1fr; }
+    .modal { border-radius: 16px 16px 0 0; }
+    .modal-overlay { align-items: flex-end; padding: 0; }
+    .modal { max-height: 92vh; border-radius: 16px 16px 0 0; }
+  }
+
+  @media (max-width: 400px) {
+    .season-opt { min-width: 50px; font-size: 0.75rem; }
+  }
+
+  /* Scrollbar */
+  .modal::-webkit-scrollbar { width: 5px; }
+  .modal::-webkit-scrollbar-track { background: transparent; }
+  .modal::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<header class="app-header">
+  <div class="header-inner">
+    <div class="app-title">
+      <div class="title-icon">🌿</div>
+      <span>フェノロジー・データベース</span>
+    </div>
+    <div class="header-search">
+      <input type="text" id="globalSearch" placeholder="名称・解説・場所で検索..." autocomplete="off">
+      <span class="search-icon">🔍</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn-primary" onclick="openAddModal()">
+        <span>＋</span> 記録追加
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== MAIN ===== -->
+<main class="app-body">
+
+  <!-- Filter bar -->
+  <div class="filter-bar">
+    <span class="filter-label">季節</span>
+    <div class="filter-chips" id="seasonFilters">
+      <button class="chip" data-season="">すべて</button>
+      <button class="chip spring" data-season="春">🌸 春</button>
+      <button class="chip summer" data-season="夏">☀️ 夏</button>
+      <button class="chip autumn" data-season="秋">🍁 秋</button>
+      <button class="chip winter" data-season="冬">❄️ 冬</button>
+      <button class="chip" data-season="通年">🌿 通年</button>
+    </div>
+    <div class="filter-divider"></div>
+    <select class="filter-select" id="categoryFilter">
+      <option value="">大分類：すべて</option>
+    </select>
+    <span class="result-count" id="resultCount"></span>
+  </div>
+
+  <!-- Cards -->
+  <div class="cards-grid" id="cardsGrid"></div>
+
+</main>
+
+<!-- ===== ADD/EDIT MODAL ===== -->
+<div class="modal-overlay" id="formModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="formModalTitle">新しい記録を追加</h2>
+      <button class="modal-close" onclick="closeModal('formModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="recordForm" onsubmit="return false;">
+        <div class="form-grid">
+
+          <!-- 作成日 -->
+          <div class="form-group">
+            <label class="form-label">作成日 <span class="required">*</span></label>
+            <input type="date" class="form-input" id="f-date" required>
+          </div>
+
+          <!-- 名称 -->
+          <div class="form-group">
+            <label class="form-label">名称 <span class="required">*</span></label>
+            <input type="text" class="form-input" id="f-name" placeholder="例：ソメイヨシノの開花" required>
+          </div>
+
+          <!-- 分類 -->
+          <div class="form-group full">
+            <label class="form-label">分類</label>
+            <div class="category-row">
+              <input type="text" class="form-input" id="f-cat1" placeholder="大分類（例：植物）" list="cat1-list">
+              <datalist id="cat1-list"></datalist>
+              <input type="text" class="form-input" id="f-cat2" placeholder="中分類（例：草木）">
+              <input type="text" class="form-input" id="f-cat3" placeholder="小分類（例：桜）">
+            </div>
+          </div>
+
+          <!-- 季節 -->
+          <div class="form-group full">
+            <label class="form-label">季節</label>
+            <div class="season-selector" id="seasonSelector">
+              <button type="button" class="season-opt" data-s="春">🌸 春</button>
+              <button type="button" class="season-opt" data-s="夏">☀️ 夏</button>
+              <button type="button" class="season-opt" data-s="秋">🍁 秋</button>
+              <button type="button" class="season-opt" data-s="冬">❄️ 冬</button>
+              <button type="button" class="season-opt" data-s="通年">🌿 通年</button>
+            </div>
+          </div>
+
+          <!-- 解説 -->
+          <div class="form-group full">
+            <label class="form-label">解説</label>
+            <textarea class="form-textarea" id="f-desc" placeholder="観察内容・現象の詳細など" rows="3"></textarea>
+          </div>
+
+          <!-- 場所 -->
+          <div class="form-group">
+            <label class="form-label">場所</label>
+            <input type="text" class="form-input" id="f-place" placeholder="例：京都府宇治市">
+          </div>
+
+          <!-- 参考資料 -->
+          <div class="form-group">
+            <label class="form-label">参考資料</label>
+            <input type="text" class="form-input" id="f-ref" placeholder="書籍名・URLなど">
+          </div>
+
+          <!-- 写真 -->
+          <div class="form-group full">
+            <label class="form-label">写真</label>
+            <label class="photo-upload-area" id="photoUploadArea" for="photo-input">
+              <div id="photoPlaceholder">
+                <div style="font-size:2rem;margin-bottom:6px">📷</div>
+                <div class="photo-upload-hint">クリックまたはドロップで写真を追加</div>
+              </div>
+              <img id="photoPreview" style="display:none;width:100%;height:180px;object-fit:cover">
+            </label>
+            <input type="file" id="photo-input" accept="image/*" onchange="handlePhotoChange(event)">
+            <div id="photoSizeInfo" class="photo-size-info" style="display:none"></div>
+            <button type="button" id="removePhotoBtn" onclick="removePhoto()" style="display:none;margin-top:4px;font-size:0.78rem;color:var(--earth);border:none;background:none;cursor:pointer;">✕ 写真を削除</button>
+          </div>
+
+          <!-- 備考 -->
+          <div class="form-group full">
+            <label class="form-label">備考</label>
+            <textarea class="form-textarea" id="f-note" placeholder="その他メモなど" rows="2"></textarea>
+          </div>
+
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('formModal')">キャンセル</button>
+      <button class="btn-primary" onclick="saveRecord()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DETAIL MODAL ===== -->
+<div class="modal-overlay" id="detailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="detailTitle">詳細</h2>
+      <button class="modal-close" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div class="modal-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== DATA ==========
+let records = [];
+let editingId = null;
+let selectedSeason = null;
+let filterSeason = '';
+let filterCat1 = '';
+let currentPhotoData = null;
+
+const STORAGE_KEY = 'phenology_db_v1';
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) records = JSON.parse(saved);
+  } catch(e) {}
+  if (records.length === 0) loadSampleData();
+}
+
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+function loadSampleData() {
+  records = [
+    {
+      id: 'sample1',
+      date: '2024-03-25',
+      name: 'ソメイヨシノの開花',
+      cat1: '植物', cat2: '草木', cat3: '桜',
+      season: '春',
+      desc: '今年もソメイヨシノが開花した。例年より3日早い開花。花弁は淡いピンクで、満開時には葉が全くない状態で咲き誇る。',
+      place: '京都府宇治市',
+      ref: '気象庁 生物季節観測',
+      note: '昨年より気温が高め',
+      photo: null
+    },
+    {
+      id: 'sample2',
+      date: '2024-07-05',
+      name: 'ヒグラシの初鳴き',
+      cat1: '動物', cat2: '昆虫', cat3: 'セミ',
+      season: '夏',
+      desc: '早朝5時頃から「カナカナカナ」という独特の鳴き声が聞こえ始めた。夕暮れ時にも活発に鳴く。',
+      place: '奈良県奈良市',
+      ref: '',
+      note: '',
+      photo: null
+    },
+    {
+      id: 'sample3',
+      date: '2024-10-15',
+      name: 'イチョウの黄葉',
+      cat1: '植物', cat2: '草木', cat3: 'イチョウ',
+      season: '秋',
+      desc: '市内のイチョウ並木が鮮やかな黄色に染まり始めた。葉が重なり合って作り出す黄金色のトンネルが美しい。',
+      place: '滋賀県大津市',
+      ref: '',
+      note: '今年は色づきが濃い',
+      photo: null
+    },
+    {
+      id: 'sample4',
+      date: '2024-01-20',
+      name: 'フクジュソウの開花',
+      cat1: '植物', cat2: '草花', cat3: '春の花',
+      season: '冬',
+      desc: '雪の中からフクジュソウが黄色い花を咲かせた。春の訪れを告げる花として古くから親しまれている。',
+      place: '岐阜県高山市',
+      ref: '',
+      note: '雪の重みで倒れていた',
+      photo: null
+    }
+  ];
+  saveData();
+}
+
+// ========== RENDER ==========
+function renderCards() {
+  const grid = document.getElementById('cardsGrid');
+  const query = document.getElementById('globalSearch').value.toLowerCase();
+  const season = filterSeason;
+  const cat1 = filterCat1;
+
+  let filtered = records.filter(r => {
+    if (season && r.season !== season) return false;
+    if (cat1 && r.cat1 !== cat1) return false;
+    if (query) {
+      const haystack = [r.name, r.desc, r.place, r.cat1, r.cat2, r.cat3, r.note].join(' ').toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
+
+  document.getElementById('resultCount').textContent = `${filtered.length} 件`;
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">🌱</div><div class="empty-text">記録が見つかりません</div></div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map((r, i) => {
+    const cats = [r.cat1, r.cat2, r.cat3].filter(Boolean).join(' › ');
+    const photo = r.photo
+      ? `<div class="card-photo" style="padding:0;position:relative"><img src="${r.photo}" alt="" loading="lazy">${r.season ? `<span class="card-season-badge season-${r.season}">${r.season}</span>` : ''}</div>`
+      : `<div class="card-photo-placeholder" style="position:relative">${seasonEmoji(r.season)}${r.season ? `<span class="card-season-badge season-${r.season}" style="position:absolute;top:10px;right:10px">${r.season}</span>` : ''}</div>`;
+
+    return `
+      <div class="record-card" onclick="openDetail('${r.id}')" style="animation-delay:${i * 0.04}s">
+        ${photo}
+        <div class="card-body">
+          ${cats ? `<div class="card-category">${cats}</div>` : ''}
+          <div class="card-name">${escHtml(r.name)}</div>
+          ${r.desc ? `<div class="card-description">${escHtml(r.desc)}</div>` : ''}
+          <div class="card-footer">
+            <span class="card-location">${r.place ? '📍 ' + escHtml(r.place) : ''}</span>
+            <span class="card-date">${formatDate(r.date)}</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function seasonEmoji(s) {
+  return {春:'🌸', 夏:'🌊', 秋:'🍂', 冬:'❄️', 通年:'🌿'}[s] || '🌱';
+}
+
+function formatDate(d) {
+  if (!d) return '';
+  const dt = new Date(d);
+  return `${dt.getFullYear()}年${dt.getMonth()+1}月${dt.getDate()}日`;
+}
+
+function escHtml(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function updateCategoryFilter() {
+  const cats = [...new Set(records.map(r=>r.cat1).filter(Boolean))];
+  const sel = document.getElementById('categoryFilter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">大分類：すべて</option>' + cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+  sel.value = cur;
+
+  // datalist
+  document.getElementById('cat1-list').innerHTML = cats.map(c=>`<option value="${escHtml(c)}">`).join('');
+}
+
+// ========== FILTERS ==========
+document.querySelectorAll('#seasonFilters .chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    filterSeason = btn.dataset.season;
+    document.querySelectorAll('#seasonFilters .chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderCards();
+  });
+});
+
+document.querySelector('#seasonFilters .chip').classList.add('active');
+
+document.getElementById('categoryFilter').addEventListener('change', e => {
+  filterCat1 = e.target.value;
+  renderCards();
+});
+
+document.getElementById('globalSearch').addEventListener('input', renderCards);
+
+// ========== SEASON SELECTOR ==========
+document.querySelectorAll('.season-opt').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const s = btn.dataset.s;
+    if (selectedSeason === s) {
+      selectedSeason = null;
+      btn.classList.remove('selected');
+    } else {
+      selectedSeason = s;
+      document.querySelectorAll('.season-opt').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+    }
+  });
+});
+
+// ========== PHOTO COMPRESSION ==========
+const COMPRESS_MAX_PX = 1200;   // 長辺の最大ピクセル数
+const COMPRESS_QUALITY = 0.78;  // JPEG品質
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const originalSize = file.size;
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = ev => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        let { width, height } = img;
+        // リサイズが必要か判定
+        if (width > COMPRESS_MAX_PX || height > COMPRESS_MAX_PX) {
+          if (width >= height) {
+            height = Math.round(height * COMPRESS_MAX_PX / width);
+            width = COMPRESS_MAX_PX;
+          } else {
+            width = Math.round(width * COMPRESS_MAX_PX / height);
+            height = COMPRESS_MAX_PX;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', COMPRESS_QUALITY);
+        const compressedSize = Math.round(dataUrl.length * 0.75); // base64→バイト概算
+        resolve({ dataUrl, originalSize, compressedSize, width, height });
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
+function showSizeInfo(originalSize, compressedSize) {
+  const el = document.getElementById('photoSizeInfo');
+  const ratio = Math.round((1 - compressedSize / originalSize) * 100);
+  el.style.display = 'flex';
+  el.innerHTML = `
+    <span>📦 圧縮：</span>
+    <span class="size-before">${formatBytes(originalSize)}</span>
+    <span class="size-arrow">→</span>
+    <span class="size-after">${formatBytes(compressedSize)}</span>
+    ${ratio > 0 ? `<span class="compress-indicator">▼ ${ratio}% 削減</span>` : ''}
+  `;
+}
+
+async function processAndSetPhoto(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  try {
+    showToast('画像を圧縮中...');
+    const result = await compressImage(file);
+    currentPhotoData = result.dataUrl;
+    showPhotoPreview(currentPhotoData);
+    showSizeInfo(result.originalSize, result.compressedSize);
+  } catch(e) {
+    showToast('画像の読み込みに失敗しました');
+  }
+}
+
+// ========== PHOTO ==========
+function handlePhotoChange(e) {
+  const file = e.target.files[0];
+  if (file) processAndSetPhoto(file);
+}
+
+function showPhotoPreview(src) {
+  document.getElementById('photoPreview').src = src;
+  document.getElementById('photoPreview').style.display = 'block';
+  document.getElementById('photoPlaceholder').style.display = 'none';
+  document.getElementById('photoUploadArea').classList.add('has-photo');
+  document.getElementById('removePhotoBtn').style.display = 'block';
+}
+
+function removePhoto() {
+  currentPhotoData = null;
+  document.getElementById('photoPreview').style.display = 'none';
+  document.getElementById('photoPlaceholder').style.display = 'block';
+  document.getElementById('photoUploadArea').classList.remove('has-photo');
+  document.getElementById('removePhotoBtn').style.display = 'none';
+  document.getElementById('photoSizeInfo').style.display = 'none';
+  document.getElementById('photo-input').value = '';
+}
+
+// Drag & Drop
+const uploadArea = document.getElementById('photoUploadArea');
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.style.borderColor = 'var(--moss)'; });
+uploadArea.addEventListener('dragleave', () => { uploadArea.style.borderColor = ''; });
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.style.borderColor = '';
+  const file = e.dataTransfer.files[0];
+  if (file) processAndSetPhoto(file);
+});
+
+// ========== FORM MODAL ==========
+function openAddModal() {
+  editingId = null;
+  document.getElementById('formModalTitle').textContent = '新しい記録を追加';
+  document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-cat1').value = '';
+  document.getElementById('f-cat2').value = '';
+  document.getElementById('f-cat3').value = '';
+  document.getElementById('f-desc').value = '';
+  document.getElementById('f-place').value = '';
+  document.getElementById('f-ref').value = '';
+  document.getElementById('f-note').value = '';
+  selectedSeason = null;
+  document.querySelectorAll('.season-opt').forEach(b => b.classList.remove('selected'));
+  removePhoto();
+  document.getElementById('formModal').classList.add('open');
+}
+
+function openEditModal(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  closeModal('detailModal');
+  editingId = id;
+  document.getElementById('formModalTitle').textContent = '記録を編集';
+  document.getElementById('f-date').value = r.date || '';
+  document.getElementById('f-name').value = r.name || '';
+  document.getElementById('f-cat1').value = r.cat1 || '';
+  document.getElementById('f-cat2').value = r.cat2 || '';
+  document.getElementById('f-cat3').value = r.cat3 || '';
+  document.getElementById('f-desc').value = r.desc || '';
+  document.getElementById('f-place').value = r.place || '';
+  document.getElementById('f-ref').value = r.ref || '';
+  document.getElementById('f-note').value = r.note || '';
+  selectedSeason = r.season || null;
+  document.querySelectorAll('.season-opt').forEach(b => {
+    b.classList.toggle('selected', b.dataset.s === selectedSeason);
+  });
+  if (r.photo) { currentPhotoData = r.photo; showPhotoPreview(r.photo); document.getElementById('photoSizeInfo').style.display = 'none'; }
+  else removePhoto();
+  document.getElementById('formModal').classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function saveRecord() {
+  const name = document.getElementById('f-name').value.trim();
+  const date = document.getElementById('f-date').value;
+  if (!name) { showToast('名称を入力してください'); document.getElementById('f-name').focus(); return; }
+  if (!date) { showToast('作成日を入力してください'); return; }
+
+  const rec = {
+    id: editingId || Date.now().toString(36) + Math.random().toString(36).slice(2),
+    date,
+    name,
+    cat1: document.getElementById('f-cat1').value.trim(),
+    cat2: document.getElementById('f-cat2').value.trim(),
+    cat3: document.getElementById('f-cat3').value.trim(),
+    season: selectedSeason,
+    desc: document.getElementById('f-desc').value.trim(),
+    place: document.getElementById('f-place').value.trim(),
+    ref: document.getElementById('f-ref').value.trim(),
+    note: document.getElementById('f-note').value.trim(),
+    photo: currentPhotoData
+  };
+
+  if (editingId) {
+    const idx = records.findIndex(r => r.id === editingId);
+    if (idx >= 0) records[idx] = rec;
+  } else {
+    records.unshift(rec);
+  }
+
+  saveData();
+  updateCategoryFilter();
+  renderCards();
+  closeModal('formModal');
+  showToast(editingId ? '記録を更新しました' : '記録を追加しました');
+}
+
+// ========== DETAIL MODAL ==========
+function openDetail(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('detailTitle').textContent = r.name;
+  const cats = [r.cat1, r.cat2, r.cat3].filter(Boolean).join(' › ');
+
+  document.getElementById('detailBody').innerHTML = `
+    ${r.photo ? `<img src="${r.photo}" class="detail-photo" alt="">` : ''}
+    <div class="detail-grid">
+      ${r.date ? `<div class="detail-section"><div class="detail-key">作成日</div><div class="detail-val">${formatDate(r.date)}</div></div>` : ''}
+      ${r.season ? `<div class="detail-section"><div class="detail-key">季節</div><div class="detail-val"><span class="card-season-badge season-${r.season}" style="position:static;display:inline-block">${r.season}</span></div></div>` : ''}
+    </div>
+    ${cats ? `<div class="detail-section"><div class="detail-key">分類</div><div class="detail-val">${escHtml(cats)}</div></div>` : ''}
+    ${r.desc ? `<div class="detail-section"><div class="detail-key">解説</div><div class="detail-val">${escHtml(r.desc).replace(/\n/g,'<br>')}</div></div>` : ''}
+    ${r.place ? `<div class="detail-section"><div class="detail-key">場所</div><div class="detail-val">📍 ${escHtml(r.place)}</div></div>` : ''}
+    ${r.ref ? `<div class="detail-section"><div class="detail-key">参考資料</div><div class="detail-val">${escHtml(r.ref)}</div></div>` : ''}
+    ${r.note ? `<div class="detail-section"><div class="detail-key">備考</div><div class="detail-val">${escHtml(r.note).replace(/\n/g,'<br>')}</div></div>` : ''}
+    <div class="detail-actions">
+      <button class="btn-primary" onclick="openEditModal('${r.id}')">✏️ 編集</button>
+      <button class="btn-danger" onclick="deleteRecord('${r.id}')">🗑 削除</button>
+    </div>
+  `;
+  document.getElementById('detailModal').classList.add('open');
+}
+
+function deleteRecord(id) {
+  if (!confirm('この記録を削除しますか？')) return;
+  records = records.filter(r => r.id !== id);
+  saveData();
+  updateCategoryFilter();
+  renderCards();
+  closeModal('detailModal');
+  showToast('記録を削除しました');
+}
+
+// ========== TOAST ==========
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// ========== INIT ==========
+loadData();
+updateCategoryFilter();
+renderCards();
+</script>
+</body>
+</html>
